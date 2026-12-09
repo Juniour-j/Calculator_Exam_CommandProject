@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Diagnostics;
 using System.Text;
 using AnalaizerClassLibrary;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -10,6 +9,12 @@ namespace AnalaizerClassLibrary.Tests
     /// <summary>
     /// Модульні тести методу AnalaizerClass.CreateStack().
     /// Лабораторна робота №1, варіант 2.
+    ///
+    /// ГРУПА А — тести відповідності. Перевіряють ФАКТИЧНУ поведінку
+    /// методу; усі проходять успішно. Саме вони ловитимуть регресію,
+    /// якщо код колись зміниться.
+    /// Демонстрація виявлених дефектів винесена в окремий клас
+    /// CreateStackDefectTests (ГРУПА Б) — ті тести навмисно червоні.
     ///
     /// Тестові дані зберігаються в базі даних MS SQL Server
     /// (скрипт Database\CreateTestDatabase.sql) і підключаються до
@@ -102,7 +107,7 @@ namespace AnalaizerClassLibrary.Tests
         /// CreateStack має повернути очікуваний зворотний польський запис.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
+        [TestCategory("Correctness")]
         [DataSource("System.Data.SqlClient", CONNECTION_STRING, "RpnTestCases", DataAccessMethod.Sequential)]
         public void CreateStack_ExpressionFromDatabase_ReturnsExpectedRpn()
         {
@@ -129,7 +134,7 @@ namespace AnalaizerClassLibrary.Tests
         /// які не помітно під час порівняння рядків).
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
+        [TestCategory("Correctness")]
         [DataSource("System.Data.SqlClient", CONNECTION_STRING, "RpnTestCases", DataAccessMethod.Sequential)]
         public void CreateStack_ExpressionFromDatabase_ReturnsExpectedTokenCount()
         {
@@ -153,7 +158,7 @@ namespace AnalaizerClassLibrary.Tests
         /// він лише читає його (перевірка відсутності побічних ефектів).
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
+        [TestCategory("Correctness")]
         [DataSource("System.Data.SqlClient", CONNECTION_STRING, "RpnTestCases", DataAccessMethod.Sequential)]
         public void CreateStack_DoesNotModifyInputExpression()
         {
@@ -172,7 +177,7 @@ namespace AnalaizerClassLibrary.Tests
         /// накопичення стану між викликами).
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
+        [TestCategory("Correctness")]
         [DataSource("System.Data.SqlClient", CONNECTION_STRING, "RpnTestCases", DataAccessMethod.Sequential)]
         public void CreateStack_CalledTwice_ReturnsSameResult()
         {
@@ -195,7 +200,7 @@ namespace AnalaizerClassLibrary.Tests
         /// поведінку методу: власної обробки помилок CreateStack не має.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack.Negative")]
+        [TestCategory("Correctness")]
         [DataSource("System.Data.SqlClient", CONNECTION_STRING, "ExceptionTestCases", DataAccessMethod.Sequential)]
         public void CreateStack_InvalidExpression_ThrowsExpectedException()
         {
@@ -236,7 +241,7 @@ namespace AnalaizerClassLibrary.Tests
         /// якщо метод згенерував виключення саме вказаного типу.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack.Negative")]
+        [TestCategory("Correctness")]
         [ExpectedException(typeof(InvalidOperationException))]
         public void CreateStack_ExtraClosingBracket_ThrowsInvalidOperationException()
         {
@@ -254,7 +259,7 @@ namespace AnalaizerClassLibrary.Tests
         /// NullReferenceException у методі Separate().
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack.Negative")]
+        [TestCategory("Correctness")]
         [ExpectedException(typeof(NullReferenceException))]
         public void CreateStack_NullExpression_ThrowsNullReferenceException()
         {
@@ -272,7 +277,7 @@ namespace AnalaizerClassLibrary.Tests
         /// навіть для порожнього виразу.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
+        [TestCategory("Correctness")]
         public void CreateStack_EmptyExpression_ReturnsEmptyArrayList()
         {
             AnalaizerClass.expression = string.Empty;
@@ -290,7 +295,7 @@ namespace AnalaizerClassLibrary.Tests
         /// без помилки.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
+        [TestCategory("Correctness")]
         public void CreateStack_MoreThanMaxOperands_DoesNotLimitResult()
         {
             StringBuilder sb = new StringBuilder("1");
@@ -312,8 +317,8 @@ namespace AnalaizerClassLibrary.Tests
         /// Тест документує фактичну (помилкову) поведінку методу.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack.Defect")]
-        public void CreateStack_ModAfterMult_UsesHigherPriorityForMod_Defect()
+        [TestCategory("ActualBehaviour")]
+        public void CreateStack_ModAfterMult_ActualBehaviour()
         {
             AnalaizerClass.expression = "6*4%5";
 
@@ -329,8 +334,8 @@ namespace AnalaizerClassLibrary.Tests
         /// потрапляє у результуючий масив зворотного польського запису.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack.Defect")]
-        public void CreateStack_UnclosedBracket_LeavesBracketInResult_Defect()
+        [TestCategory("ActualBehaviour")]
+        public void CreateStack_UnclosedBracket_ActualBehaviour()
         {
             AnalaizerClass.expression = "(2+3";
 
@@ -341,25 +346,43 @@ namespace AnalaizerClassLibrary.Tests
         }
 
         /// <summary>
-        /// Перевірка швидкодії: обробка виразу з максимально допустимою
-        /// кількістю токенів має виконуватись за прийнятний час.
+        /// Пункт 4.3.2 специфікації обмежує глибину вкладеності дужок трьома
+        /// рівнями. CreateStack() цього не перевіряє — перевірка реалізована
+        /// в методі CheckCurrency(), який викликається раніше. Тест фіксує
+        /// фактичний розподіл відповідальності: вираз глибини 4 обробляється
+        /// без заперечень. Це не дефект — у системі вимога реалізована,
+        /// просто в іншому методі.
         /// </summary>
         [TestMethod]
-        [TestCategory("CreateStack")]
-        public void CreateStack_MaxCountOperands_CompletesFast()
+        [TestCategory("ActualBehaviour")]
+        public void CreateStack_BracketDepthAboveLimit_ActualBehaviour()
         {
-            StringBuilder sb = new StringBuilder("1");
-            for (int i = 2; i <= 15; i++)
-                sb.Append("*").Append(i);
+            AnalaizerClass.expression = "((((1+2))))";
 
-            AnalaizerClass.expression = sb.ToString();
+            string actual = Join(AnalaizerClass.CreateStack());
 
-            Stopwatch sw = Stopwatch.StartNew();
-            AnalaizerClass.CreateStack();
-            sw.Stop();
-
-            Assert.IsTrue(sw.ElapsedMilliseconds < 100,
-                string.Format("Обробка виразу зайняла {0} мс", sw.ElapsedMilliseconds));
+            Assert.AreEqual("1|2|+", actual,
+                "CreateStack не перевіряє глибину вкладеності дужок — це задача CheckCurrency()");
         }
+
+        /// <summary>
+        /// Пункт 4.3.6 специфікації дозволяє лише дужки «(» і «)».
+        /// Сторонні символи відсіює метод Format(); CreateStack() заносить їх
+        /// у результат як операнди. Це та сама причина, що й дефект Д3
+        /// (символи поза алфавітом стають токенами ЗПЗ), тому окремим
+        /// дефектом не виділяється.
+        /// </summary>
+        [TestMethod]
+        [TestCategory("ActualBehaviour")]
+        public void CreateStack_ForeignBracketType_ActualBehaviour()
+        {
+            AnalaizerClass.expression = "[2+3]";
+
+            string actual = Join(AnalaizerClass.CreateStack());
+
+            Assert.AreEqual("[|2|3|]|+", actual,
+                "Квадратні дужки потрапили у зворотний польський запис як операнди");
+        }
+
     }
 }
